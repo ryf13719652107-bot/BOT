@@ -120,10 +120,13 @@ pub struct Authenticator {
 
 impl Authenticator {
     pub fn new(config: PolymarketConfig) -> Result<Self> {
-        let http = Client::builder()
-            .use_rustls_tls()
-            .build()
-            .context("Failed to build HTTP client")?;
+        let mut builder = Client::builder().use_rustls_tls();
+        if !config.clob_proxy_url.is_empty() {
+            let proxy = reqwest::Proxy::all(&config.clob_proxy_url)
+                .context("Invalid proxy URL")?;
+            builder = builder.proxy(proxy);
+        }
+        let http = builder.build().context("Failed to build HTTP client")?;
 
         Ok(Self {
             config,

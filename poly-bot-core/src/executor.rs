@@ -208,8 +208,13 @@ impl ExecutionEngine {
         config: PolymarketConfig,
         authenticator: Arc<RwLock<Authenticator>>,
     ) -> Result<Self> {
-        let http = Client::builder()
-            .use_rustls_tls()
+        let mut builder = Client::builder().use_rustls_tls();
+        if !config.clob_proxy_url.is_empty() {
+            let proxy = reqwest::Proxy::all(&config.clob_proxy_url)
+                .context("Invalid proxy URL")?;
+            builder = builder.proxy(proxy);
+        }
+        let http = builder
             .build()
             .context("Failed to build HTTP client for execution")?;
 
@@ -432,6 +437,7 @@ impl ExecutionEngine {
         drop(auth);
 
         let url = format!("{}{}", self.config.clob_api_url, path);
+        info!(url = %url, "Placing order via");
         let resp = self
             .http
             .post(&url)

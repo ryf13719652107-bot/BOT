@@ -14,6 +14,7 @@ export interface Target {
   label: string;
   enabled: boolean;
   mode: FollowMode;
+  order_type: "GTC" | "GTD" | "FOK" | "IOC";
   risk_override: PerTargetRisk | null;
 }
 

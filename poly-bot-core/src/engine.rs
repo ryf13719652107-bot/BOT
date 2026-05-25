@@ -1,7 +1,6 @@
 use anyhow::{Context, Result};
 use poly_bot_common::config::AppConfig;
 use poly_bot_common::events::{EngineState, EngineStatus, IpcEvent, RiskAlertType};
-use poly_bot_common::models::OrderType;
 use std::sync::Arc;
 use std::time::Instant;
 use tokio::sync::RwLock;
@@ -131,6 +130,9 @@ impl Engine {
         let telemetry = self.telemetry.clone();
         let orders_today = self.orders_today.clone();
 
+        let redis_client = self.redis_client.clone();
+        let config = self.config.clone();
+
         tokio::spawn(async move {
             while let Some(signal) = signal_rx.recv().await {
                 let current_state = state.read().await;
@@ -198,7 +200,7 @@ impl Engine {
                             order_side,
                             routed.signal.price,
                             order_size,
-                            OrderType::IOC,
+                            routed.target.order_type,
                         )
                         .await
                     {
@@ -223,7 +225,18 @@ impl Engine {
                                 actual_price: routed.signal.price,
                                 slippage_pct: 0.0,
                             };
-                            telemetry.enqueue(record);
+                            telemetry.enqueue(record.clone());
+
+                            let order_event = serde_json::json!({
+                                "event": "order_placed",
+                                "order_id": order.id,
+                                "target_address": routed.signal.target_address,
+                                "market": routed.signal.market,
+                                "side": format!("{:?}", order.side),
+                                "price": routed.signal.price,
+                                "size": order_size,
+                            });
+                            Self::publish_ipc_inner(&redis_client, &config, "order", order_event).await;
                         }
                         Err(e) => {
                             error!(error = %e, "Failed to place order");
@@ -349,6 +362,34 @@ impl Engine {
         let (client, full_channel) = {
             let redis = self.redis_client.read().await;
             let config = self.config.read().await;
+            let client = redis.as_ref().map(|c| c.clone());
+            let full_channel = format!("{}:{}", config.redis.channel_prefix, channel);
+            (client, full_channel)
+        };
+
+        if let Some(client) = client {
+            if let Ok(mut conn) = client.get_multiplexed_async_connection().await {
+                let event = IpcEvent::new(channel, payload);
+                if let Ok(msg) = event.to_redis_message() {
+                    let _ = redis::cmd("PUBLISH")
+                        .arg(&full_channel)
+                        .arg(&msg)
+                        .query_async::<i64>(&mut conn)
+                        .await;
+                }
+            }
+        }
+    }
+
+    async fn publish_ipc_inner(
+        redis_client: &Arc<RwLock<Option<redis::Client>>>,
+        config: &Arc<RwLock<AppConfig>>,
+        channel: &str,
+        payload: serde_json::Value,
+    ) {
+        let (client, full_channel) = {
+            let redis = redis_client.read().await;
+            let config = config.read().await;
             let client = redis.as_ref().map(|c| c.clone());
             let full_channel = format!("{}:{}", config.redis.channel_prefix, channel);
             (client, full_channel)

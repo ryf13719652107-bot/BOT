@@ -8,6 +8,7 @@ pub struct Target {
     pub label: String,
     pub enabled: bool,
     pub mode: FollowMode,
+    pub order_type: OrderType,
     pub risk_override: Option<PerTargetRisk>,
 }
 
@@ -126,13 +127,14 @@ pub struct TokenInfo {
 }
 
 impl Target {
-    pub fn new(address: String, label: String, mode: FollowMode) -> Self {
+    pub fn new(address: String, label: String, mode: FollowMode, order_type: OrderType) -> Self {
         Self {
             id: Uuid::new_v4().to_string(),
             address,
             label,
             enabled: true,
             mode,
+            order_type,
             risk_override: None,
         }
     }

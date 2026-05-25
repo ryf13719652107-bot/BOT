@@ -6,7 +6,7 @@ use axum::{
     Json, Router,
 };
 use poly_bot_common::events::IpcEvent;
-use poly_bot_common::models::{FollowMode, Target};
+use poly_bot_common::models::{FollowMode, OrderType, Target};
 
 use crate::state::AppState;
 
@@ -73,7 +73,13 @@ async fn add_target(
         _ => FollowMode::FixedRatio { ratio: 0.02 },
     };
 
-    let target = Target::new(payload.address, payload.label, mode);
+    let order_type = match payload.order_type.as_deref() {
+        Some("GTC") => OrderType::GTC,
+        Some("FOK") => OrderType::FOK,
+        _ => OrderType::IOC,
+    };
+
+    let target = Target::new(payload.address, payload.label, mode, order_type);
 
     publish_ipc(
         &state,
@@ -114,6 +120,9 @@ async fn update_target(
         }
         if let Some(mode) = payload.mode {
             target.mode = mode;
+        }
+        if let Some(order_type) = payload.order_type {
+            target.order_type = order_type;
         }
         if let Some(risk) = payload.risk_override {
             target.risk_override = Some(risk);
@@ -229,6 +238,8 @@ pub struct AddTargetRequest {
     pub target_virtual_capital: Option<f64>,
     pub my_capital: Option<f64>,
     pub leverage: Option<f64>,
+    #[serde(default)]
+    pub order_type: Option<String>,
 }
 
 #[derive(serde::Deserialize)]
@@ -236,5 +247,6 @@ pub struct UpdateTargetRequest {
     pub label: Option<String>,
     pub enabled: Option<bool>,
     pub mode: Option<FollowMode>,
+    pub order_type: Option<OrderType>,
     pub risk_override: Option<poly_bot_common::models::PerTargetRisk>,
 }

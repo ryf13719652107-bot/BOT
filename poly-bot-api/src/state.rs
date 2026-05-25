@@ -162,7 +162,31 @@ impl AppState {
                 info!("Risk alert received: {:?}", ipc.payload);
             }
             "order" => {
-                info!("Order event: {:?}", ipc.payload.get("event"));
+                if let Some(event) = ipc.payload.get("event").and_then(|v| v.as_str()) {
+                    match event {
+                        "order_placed" => {
+                            let record = poly_bot_common::events::TelemetryRecord {
+                                order_id: ipc.payload["order_id"].as_str().unwrap_or("").to_string(),
+                                target_address: ipc.payload["target_address"].as_str().unwrap_or("").to_string(),
+                                market: ipc.payload["market"].as_str().unwrap_or("").to_string(),
+                                t1_signal_captured_us: 0,
+                                t2_parsed_us: 0,
+                                t3_order_sent_us: chrono::Utc::now().timestamp_micros(),
+                                t4_filled_us: 0,
+                                expected_price: ipc.payload["price"].as_f64().unwrap_or(0.0),
+                                actual_price: ipc.payload["price"].as_f64().unwrap_or(0.0),
+                                slippage_pct: 0.0,
+                            };
+                            let mut summary = state.telemetry_summary.write().await;
+                            summary.recent_records.push(record);
+                            if summary.recent_records.len() > 50 {
+                                summary.recent_records.remove(0);
+                            }
+                            info!("Order recorded in telemetry: {:?}", ipc.payload.get("order_id"));
+                        }
+                        _ => {}
+                    }
+                }
             }
             _ => {}
         }

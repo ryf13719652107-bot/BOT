@@ -39,6 +39,8 @@ pub struct PolymarketConfig {
     pub private_key: String,
     pub signature_type: u8,
     pub funder_address: String,
+    #[serde(default)]
+    pub clob_proxy_url: String,
 }
 
 impl Default for PolymarketConfig {
@@ -51,6 +53,7 @@ impl Default for PolymarketConfig {
             private_key: String::new(),
             signature_type: 1,
             funder_address: String::new(),
+            clob_proxy_url: String::new(),
         }
     }
 }

@@ -56,8 +56,7 @@ impl TradePoller {
     pub fn add_target(&self, address: String, target_id: String) {
         let key = address.to_lowercase();
         if !self.last_seen.contains_key(&key) {
-            let now = chrono::Utc::now().timestamp();
-            self.last_seen.insert(key.clone(), now);
+            self.last_seen.insert(key.clone(), 0);
         }
         self.targets.insert(key, target_id);
         info!(address = %address, "Target added to trade poller");
@@ -128,6 +127,10 @@ impl TradePoller {
 
             if trade.timestamp > newest_ts {
                 newest_ts = trade.timestamp;
+            }
+
+            if last_seen_ts == 0 {
+                continue;
             }
 
             let side = match trade.side.to_uppercase().as_str() {

@@ -8,6 +8,7 @@ export default function TargetsPage() {
   const [targets, setTargets] = useState<Target[]>([]);
   const [showForm, setShowForm] = useState(false);
   const [modeType, setModeType] = useState<"FixedRatio" | "VirtualEquity">("FixedRatio");
+  const [orderType, setOrderType] = useState<"IOC" | "GTC">("IOC");
   const [form, setForm] = useState({
     address: "",
     label: "",
@@ -43,6 +44,7 @@ export default function TargetsPage() {
       target_virtual_capital: modeType === "VirtualEquity" ? form.target_virtual_capital : undefined,
       my_capital: modeType === "VirtualEquity" ? form.my_capital : undefined,
       leverage: modeType === "VirtualEquity" ? form.leverage : undefined,
+      order_type: orderType,
     };
     await api.addTarget(base);
     setShowForm(false);
@@ -64,6 +66,15 @@ export default function TargetsPage() {
     if ("FixedRatio" in t.mode) return `固定比例 ${((t.mode as { FixedRatio: { ratio: number } }).FixedRatio.ratio * 100).toFixed(0)}%`;
     const ve = (t.mode as { VirtualEquity: { target_virtual_capital: number; my_capital: number; leverage: number } }).VirtualEquity;
     return `虚拟本金 ${ve.leverage}x`;
+  };
+
+  const orderTypeLabel = (t: Target) => {
+    switch (t.order_type) {
+      case "IOC": return "市价";
+      case "GTC": return "限价";
+      case "FOK": return "FOK";
+      default: return t.order_type;
+    }
   };
 
   return (
@@ -124,6 +135,37 @@ export default function TargetsPage() {
                 </button>
               ))}
             </div>
+          </div>
+
+          <div>
+            <label className="block text-xs text-gray-500 mb-2">下单类型</label>
+            <div className="flex gap-3">
+              <button
+                onClick={() => setOrderType("IOC")}
+                className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+                  orderType === "IOC"
+                    ? "bg-neon-cyan/10 border border-neon-cyan text-neon-cyan"
+                    : "bg-cyber-bg border border-cyber-border text-gray-400"
+                }`}
+              >
+                市价 (IOC)
+              </button>
+              <button
+                onClick={() => setOrderType("GTC")}
+                className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+                  orderType === "GTC"
+                    ? "bg-neon-cyan/10 border border-neon-cyan text-neon-cyan"
+                    : "bg-cyber-bg border border-cyber-border text-gray-400"
+                }`}
+              >
+                限价 (GTC)
+              </button>
+            </div>
+            <p className="text-xs text-gray-600 mt-1">
+              {orderType === "IOC"
+                ? "市价单：立即成交能成交的部分，剩余取消，适合快速跟单"
+                : "限价单：挂单等待成交，可能成交慢但价格更优"}
+            </p>
           </div>
 
           {modeType === "FixedRatio" ? (
@@ -195,6 +237,7 @@ export default function TargetsPage() {
               <th className="px-5 py-3 text-xs text-gray-500 font-medium">地址</th>
               <th className="px-5 py-3 text-xs text-gray-500 font-medium">标签</th>
               <th className="px-5 py-3 text-xs text-gray-500 font-medium">模式</th>
+              <th className="px-5 py-3 text-xs text-gray-500 font-medium">下单</th>
               <th className="px-5 py-3 text-xs text-gray-500 font-medium">状态</th>
               <th className="px-5 py-3 text-xs text-gray-500 font-medium">操作</th>
             </tr>
@@ -202,7 +245,7 @@ export default function TargetsPage() {
           <tbody>
             {targets.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-5 py-12 text-center text-gray-600 text-sm">
+                <td colSpan={6} className="px-5 py-12 text-center text-gray-600 text-sm">
                   暂无监控目标，点击「添加目标」开始配置
                 </td>
               </tr>
@@ -214,6 +257,15 @@ export default function TargetsPage() {
                   </td>
                   <td className="px-5 py-3 text-sm text-gray-300">{t.label}</td>
                   <td className="px-5 py-3 text-xs text-gray-400">{modeLabel(t)}</td>
+                  <td className="px-5 py-3">
+                    <span className={`inline-flex items-center text-xs font-medium px-2 py-0.5 rounded ${
+                      t.order_type === "IOC"
+                        ? "bg-amber-500/10 text-amber-400 border border-amber-500/20"
+                        : "bg-blue-500/10 text-blue-400 border border-blue-500/20"
+                    }`}>
+                      {orderTypeLabel(t)}
+                    </span>
+                  </td>
                   <td className="px-5 py-3">
                     <span
                       className={`inline-flex items-center gap-1.5 text-xs font-medium ${
